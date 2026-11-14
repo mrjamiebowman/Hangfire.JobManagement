@@ -24,7 +24,7 @@ This code is to configure the Hangfire Server (Dashboard) and the Job Management
 
 ```csharp
 // job management
-builder.Services.ConfigureJobManagement(builder.Configuration);
+builder.ConfigureJobManagement();
 
 // hangfire
 services.AddHangfire(h => h.UseSqlServerStorage(Configuration.GetConnectionString("HangfireConnection"))
