@@ -207,6 +207,19 @@
                         </tr>
                     </thead>
                     <tbody>
+                        <!-- first load: the job list has not arrived yet -->
+                        <tr v-if="jobs === null && !loadError">
+                            <td colspan="11" class="text-muted jobs-loading" role="status" aria-live="polite">
+                                <span class="jobs-loading-spinner" aria-hidden="true"></span>
+                                <em>Loading jobs&hellip;</em>
+                            </td>
+                        </tr>
+                        <tr v-if="jobs === null && loadError">
+                            <td colspan="11" class="text-danger jobs-loading" role="alert">
+                                <em>The job list could not be loaded.</em>
+                                <button type="button" class="btn btn-sm btn-default" style="margin-left: 10px;" @click="GetJobs">Try again</button>
+                            </td>
+                        </tr>
                         <tr v-if="jobsCount > 0 && filteredCount === 0">
                             <td colspan="11" class="text-muted" style="text-align: center;"><em>No jobs match the current search or filter.</em></td>
                         </tr>
@@ -302,7 +315,8 @@
         data() {
             return {
                 title: 'Add New Job',
-                jobs: null,
+                jobs: null, // null until the first load finishes
+                loadError: false,
                 showModal: false,
                 errors: [],
                 assemblies: [],
@@ -352,12 +366,17 @@
                 this.UpdateJob(this.job);
             },
             GetJobs() {
+                this.loadError = false;
                 axios.get('data/GetJobs')
                     .then(res => {
                         this.jobs = res.data;
                         // drop selections for jobs that no longer exist
                         let ids = new Set(this.jobs.map(job => job.Id));
                         this.selected = this.selected.filter(id => ids.has(id));
+                    })
+                    .catch(e => {
+                        console.log(e);
+                        this.loadError = true;
                     })
             },
             // sort by a column; clicking the current sort column flips its direction

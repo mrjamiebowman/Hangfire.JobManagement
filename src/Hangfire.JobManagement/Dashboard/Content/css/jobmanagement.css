@@ -10,6 +10,36 @@
     width: 100% !important;
 }
 
+/* job list: shown while the first load is in progress */
+.jobs-loading {
+    text-align: center;
+    padding: 40px 0 !important;
+}
+
+.jobs-loading-spinner {
+    display: inline-block;
+    width: 18px;
+    height: 18px;
+    margin-right: 8px;
+    vertical-align: middle;
+    border: 2px solid currentColor;
+    border-right-color: transparent;
+    border-radius: 50%;
+    animation: jobs-loading-spin .75s linear infinite;
+}
+
+@keyframes jobs-loading-spin {
+    to {
+        transform: rotate(360deg);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .jobs-loading-spinner {
+        animation-duration: 3s;
+    }
+}
+
 /* modal */
 .modal-mask {
     overflow-y: scroll;
