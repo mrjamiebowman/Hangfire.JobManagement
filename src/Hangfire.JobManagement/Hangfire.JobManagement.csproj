@@ -38,7 +38,7 @@
     <None Remove="Dashboard\Content\js\jobextension.js" />
     <None Remove="Dashboard\Content\js\relativeTime.min.js" />
     <None Remove="Dashboard\Content\js\sweetalert.js" />
-    <None Remove="Dashboard\Content\js\vue.3.4.27.js" />
+    <None Remove="Dashboard\Content\js\vue.3.4.27.prod.js" />
     <None Remove="Dashboard\Content\js\vue.js" />
     <None Remove="Dashboard\Content\js\vuejs-paginate.js" />
     <None Remove="Dashboard\JobManagement.html" />
@@ -60,7 +60,7 @@
     <EmbeddedResource Include="Dashboard\Content\js\jobextension.js" />
     <EmbeddedResource Include="Dashboard\Content\js\relativeTime.min.js" />
     <EmbeddedResource Include="Dashboard\Content\js\sweetalert.js" />
-    <EmbeddedResource Include="Dashboard\Content\js\vue.3.4.27.js" />
+    <EmbeddedResource Include="Dashboard\Content\js\vue.3.4.27.prod.js" />
     <EmbeddedResource Include="Dashboard\Content\js\vue.js" />
     <EmbeddedResource Include="Dashboard\Content\js\vuejs-paginate.js" />
     <EmbeddedResource Include="Dashboard\JobManagement.html" />

@@ -16,13 +16,9 @@ internal sealed class GetJobForEdit : IDashboardDispatcher
     // logging
     private readonly ILogger<GetJobForEdit> _logger;
 
-    // hangfire
-    private readonly IStorageConnection _connection;
-
     public GetJobForEdit(ILogger<GetJobForEdit> logger)
     {
         _logger = logger;
-        _connection = JobStorage.Current.GetConnection();
     }
 
     public async Task Dispatch([NotNull] DashboardContext dashboardContext) 
@@ -37,7 +33,14 @@ internal sealed class GetJobForEdit : IDashboardDispatcher
         }
 
         var jobId = dashboardContext.Request.GetQuery("Id");
-        var recurringJob = _connection.GetRecurringJobs().FirstOrDefault(x => x.Id == jobId);
+        RecurringJobDto recurringJob = null;
+
+        // load just this job, not the whole list
+        using (var connection = JobStorage.Current.GetConnection()) {
+            if (!string.IsNullOrEmpty(jobId) && connection.GetAllItemsFromSet($"{JobAgent.tagRecurringJob}s").Contains(jobId)) {
+                recurringJob = connection.GetRecurringJobs(new[] { jobId }).FirstOrDefault();
+            }
+        }
 
         if (recurringJob == null) {
             // stopped jobs are not in the recurring set, so look them up separately

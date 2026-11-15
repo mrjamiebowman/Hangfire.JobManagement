@@ -8,12 +8,18 @@ internal abstract class PageBase : RazorPage
     public string ResourcesHtml { get; set; }
     public string SidebarHeader { get; set; }
 
+    // read once, not on every page request. The resource links carry this build's version, so browsers
+    // can cache the scripts and styles for a long time and still pick up new ones after an upgrade.
+    private static readonly string ResourcesHtmlCached = Utility.ReadStringResource("Hangfire.JobManagement.Dashboard.Resources.html")
+                                                                .Replace("__VERSION__", Utility.ResourceVersion);
+    private static readonly string SidebarHeaderCached = Utility.ReadStringResource("Hangfire.JobManagement.Dashboard.SidebarHeader.html");
+
     public override void Execute() { }
 
     public PageBase()
     {
-        ResourcesHtml = Utility.ReadStringResource("Hangfire.JobManagement.Dashboard.Resources.html");
-        SidebarHeader = Utility.ReadStringResource("Hangfire.JobManagement.Dashboard.SidebarHeader.html");
+        ResourcesHtml = ResourcesHtmlCached;
+        SidebarHeader = SidebarHeaderCached;
     }
 
     protected void WriteResources()

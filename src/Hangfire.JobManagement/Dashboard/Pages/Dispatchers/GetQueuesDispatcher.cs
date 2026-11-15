@@ -14,13 +14,9 @@ internal sealed class GetQueuesDispatcher : IDashboardDispatcher
     // logging
     private readonly ILogger<GetQueuesDispatcher> _logger;
 
-    // hangfire
-    private readonly IStorageConnection _connection;
-
     public GetQueuesDispatcher(ILogger<GetQueuesDispatcher> logger)
     {
         _logger = logger;
-        _connection = JobStorage.Current.GetConnection();
     }
 
     public async Task Dispatch([NotNull] DashboardContext context)
@@ -35,9 +31,8 @@ internal sealed class GetQueuesDispatcher : IDashboardDispatcher
             return;
         }
 
-        // TODO: improve... this only returns queues that are being used in current jobs.
-        var monitoringApi = JobStorage.Current.GetMonitoringApi();
-        var queues = monitoringApi.Queues();
+        // TODO: return the queues. (monitoringApi.Queues() only returns queues that are being used in
+        // current jobs, and is expensive - don't call it here until its result is actually sent.)
 
         await context.Response.WriteAsync(JsonConvert.SerializeObject(response));
     }
