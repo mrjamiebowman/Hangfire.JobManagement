@@ -34,13 +34,16 @@ internal sealed class ChangeJobDispatcher : IDashboardDispatcher
 
         var response = new Response() { Status = true };
 
+        // POST only (see WriteGuardDispatcher), so the values come from the form body
+        async Task<string> Form(string name) => (await context.Request.GetFormValuesAsync(name).ConfigureAwait(false)).FirstOrDefault();
+
         var job = new PeriodicJob();
-        job.Id = context.Request.GetQuery("Id");
-        job.Cron = context.Request.GetQuery("Cron");
-        job.Class = context.Request.GetQuery("Class");
-        job.Method = context.Request.GetQuery("Method");
-        job.Queue = context.Request.GetQuery("Queue");
-        job.TimeZoneId = context.Request.GetQuery("TimeZoneId");
+        job.Id = await Form("Id");
+        job.Cron = await Form("Cron");
+        job.Class = await Form("Class");
+        job.Method = await Form("Method");
+        job.Queue = await Form("Queue");
+        job.TimeZoneId = await Form("TimeZoneId");
 
         var timeZone = TimeZoneInfo.Utc;
 

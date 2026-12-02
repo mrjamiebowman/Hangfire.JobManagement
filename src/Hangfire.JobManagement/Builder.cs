@@ -113,21 +113,21 @@ public static class Builder
 
         // routes
         DashboardRoutes.Routes.Add("/management/data/GetJobs", new GetJobDispatcher(loggerGetJobDispatcher));
-        DashboardRoutes.Routes.Add("/management/data/UpdateJobs", new ChangeJobDispatcher(loggerChangeJobDispatcher));
+        AddWriteRoute("/management/data/UpdateJobs", new ChangeJobDispatcher(loggerChangeJobDispatcher));
         DashboardRoutes.Routes.Add("/management/data/GetJob", new GetJobForEdit(loggerGetJobForEdit));
-        DashboardRoutes.Routes.Add("/management/data/JobAgent", new JobAgentDispatcher(loggerJobAgentDispatcher));
+        AddWriteRoute("/management/data/JobAgent", new JobAgentDispatcher(loggerJobAgentDispatcher));
         DashboardRoutes.Routes.Add("/management/data/timezones", new GetTimeZonesDispatcher(loggerGetTimeZonesDispatcher, jobManagementConfiguration));
         DashboardRoutes.Routes.Add("/management/data/queues", new GetQueuesDispatcher(loggerGetQueuesDispatcher));
         DashboardRoutes.Routes.Add("/management/data/jobs", new GetJobMethodsDispatchers(loggerGetJobMethodsDispatchers));
 
         // dispatcher: settings
         DashboardRoutes.Routes.Add("/management/settings/all", new SettingsGetDispatcher(loggerSettingsGetDispatcher, settingsRepository));
-        DashboardRoutes.Routes.Add("/management/settings/save", new SettingsSaveDispatcher(loggerSettingsSaveDispatcher, settingsRepository));
+        AddWriteRoute("/management/settings/save", new SettingsSaveDispatcher(loggerSettingsSaveDispatcher, settingsRepository));
 
         // dispatcher: queues
         DashboardRoutes.Routes.Add("/management/settings/queues/all", new SettingsQueueGetDispatcher(loggerSettingsQueueGetDispatcher, settingsRepository, settingsQueueRepository));
-        DashboardRoutes.Routes.Add("/management/settings/queues/delete", new SettingsQueueDeleteDispatcher(loggerSettingsQueueDeleteDispatcher, settingsRepository, settingsQueueRepository));
-        DashboardRoutes.Routes.Add("/management/settings/queues/save", new SettingsQueueSaveDispatcher(loggerSettingsQueueSaveDispatcher, settingsRepository, settingsQueueRepository));
+        AddWriteRoute("/management/settings/queues/delete", new SettingsQueueDeleteDispatcher(loggerSettingsQueueDeleteDispatcher, settingsRepository, settingsQueueRepository));
+        AddWriteRoute("/management/settings/queues/save", new SettingsQueueSaveDispatcher(loggerSettingsQueueSaveDispatcher, settingsRepository, settingsQueueRepository));
 
         // jobs stopped
         DashboardMetrics.AddMetric(TagDashboardMetrics.JobsStoppedCount);
@@ -160,6 +160,10 @@ public static class Builder
         AddDashboardRouteToEmbeddedResource("/resources/js/sweetalert", "application/javascript", "Hangfire.JobManagement.Dashboard.Content.js.sweetalert.js");
         AddDashboardRouteToEmbeddedResource("/resources/js/cron-input-ui", "application/javascript", "Hangfire.JobManagement.Dashboard.Content.js.cron-input-ui.min.js");
     }
+
+    // routes that change state: refused when the dashboard is read-only (DashboardOptions.IsReadOnlyFunc), POST only
+    private static void AddWriteRoute(string route, IDashboardDispatcher dispatcher)
+       => DashboardRoutes.Routes.Add(route, new WriteGuardDispatcher(dispatcher));
 
     // the pages link these with a per-build version (see PageBase), so they can be cached for a long time
     private static void AddDashboardRouteToEmbeddedResource(string route, string contentType, string resourceName)

@@ -1,24 +1,20 @@
-﻿
+// Shared helpers for the Job Management dashboard pages.
 
-function onPost() {
-    //element.disabled = true;
-
-    $.ajax({
-        async: true,
-        cache: false,
-        //timeout: 10000,
-        url: "JobConfiguration/post",
-        contentType: "application/x-www-form-urlencoded; charset=UTF-8",
-        //data: data,
-        type: "get",
-        success: function (r) {
-            //var jobLink = jobLinkBaseUrl + r;
-            //var alert = createAlert("alert-success", "Mission launched with id: <a href=\"" + jobLink + "\"><strong>" + r + "</strong></a>");
-            //applyAlert(element, alertsElementId, alert);
-        },
-        error: function (r) {
-            //var alert = createAlert("alert-danger", "An error occured during launching: <br/><strong>" + r.responseText + "</strong>");
-            //applyAlert(element, alertsElementId, alert);
-        }
+// POSTs the given fields as a form body to a dashboard route, with Hangfire's antiforgery header.
+// Routes that change state accept POST only.
+function jobManagementPost(url, fields) {
+    var formData = new FormData();
+    Object.keys(fields || {}).forEach(function (key) {
+        var value = fields[key];
+        formData.append(key, value === undefined || value === null ? '' : value);
     });
+
+    var headers = {};
+    var csrfHeader = $('meta[name="csrf-header"]').attr('content');
+    var csrfToken = $('meta[name="csrf-token"]').attr('content');
+    if (csrfHeader && csrfToken) {
+        headers[csrfHeader] = csrfToken;
+    }
+
+    return axios.post(url, formData, { headers: headers });
 }

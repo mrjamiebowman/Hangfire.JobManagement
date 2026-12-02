@@ -47,6 +47,19 @@ services.AddHangfire(h => h.UseSqlServerStorage(Configuration.GetConnectionStrin
     })
 ```
 
+## Read-Only Dashboard
+Job Management follows Hangfire's read-only mode. When `DashboardOptions.IsReadOnlyFunc` returns `true` for a request, the Job Management and Settings pages hide every control that changes something (add, edit, start, stop, save, delete), and the routes behind those controls refuse the request with `403 Forbidden`. Jobs and settings can still be viewed.
+
+```csharp
+using Hangfire.Dashboard; // GetHttpContext()
+
+app.UseHangfireDashboard("/hangfire", new DashboardOptions {
+    IsReadOnlyFunc = ctx => !ctx.GetHttpContext().User.IsInRole("HangfireAdmin")
+});
+```
+
+Routes that change state accept `POST` only.
+
 ## Controller Job Management
 A controller can be used to rapidly set up (Add or Update) or remove jobs. This is useful for deploying to multiple environments.   
 

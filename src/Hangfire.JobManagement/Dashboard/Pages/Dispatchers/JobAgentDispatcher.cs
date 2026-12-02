@@ -4,6 +4,7 @@ using Hangfire.JobManagement.Core;
 using Hangfire.JobManagement.Models;
 using Microsoft.Extensions.Logging;
 using Newtonsoft.Json;
+using System.Linq;
 using System.Net;
 using System.Threading.Tasks;
 
@@ -26,8 +27,9 @@ internal sealed class JobAgentDispatcher : IDashboardDispatcher
 
         var response = new Response() { Status = true };
 
-        var jobId = context.Request.GetQuery("Id");
-        var action = context.Request.GetQuery("Action");
+        // POST only (see WriteGuardDispatcher), so the values come from the form body
+        var jobId = (await context.Request.GetFormValuesAsync("Id").ConfigureAwait(false)).FirstOrDefault();
+        var action = (await context.Request.GetFormValuesAsync("Action").ConfigureAwait(false)).FirstOrDefault();
 
         if (!JobAgent.IsValidJobId(jobId)) {
             response.Status = false;

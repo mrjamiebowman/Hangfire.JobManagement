@@ -115,18 +115,21 @@
 
     <div class="row">
         <div class="col-md-12">
-            <h1 class="page-header">Job Management <span class="badge badge-warning">{{jobsCount}}</span></h1>
+            <h1 class="page-header" style="display: flex; align-items: center; gap: 8px;">Job Management <span class="badge badge-warning">{{jobsCount}}</span>
+                <span v-if="readOnly" class="label label-default" style="font-size: 50%; margin-left: auto;"
+                      title="The dashboard is read-only: jobs can be viewed but not added, edited, started or stopped.">READ-ONLY</span>
+            </h1>
 
             <div class="btn-toolbar btn-toolbar-top" style="margin-bottom: 20px; display: flex; align-items: center; flex-wrap: wrap; gap: 10px;">
                 <!-- left: add + state filter -->
                 <div style="flex: 1 1 0; display: flex; align-items: center; gap: 10px;">
-                    <button class="js-jobs-list-command btn btn-sm btn-primary" @click="OpenModal">
+                    <button v-if="!readOnly" class="js-jobs-list-command btn btn-sm btn-primary" @click="OpenModal">
                         <span class="glyphicon glyphicon-plus"></span>
                         Add new Job
                     </button>
 
                     <!-- bulk actions on the selected jobs -->
-                    <template v-if="jobsCount > 0">
+                    <template v-if="jobsCount > 0 && !readOnly">
                         <button type="button" class="btn btn-sm btn-default" :disabled="bulkBusy || startableIds.length === 0"
                                 aria-label="Start the selected stopped jobs" @click="bulkAction('Start')">
                             <span class="glyphicon glyphicon-play"></span>
@@ -191,7 +194,7 @@
                 <table class="table table-hover">
                     <thead>
                         <tr>
-                            <th class="min-width" style="cursor: pointer;" @click="toggleSelectAll">
+                            <th v-if="!readOnly" class="min-width" style="cursor: pointer;" @click="toggleSelectAll">
                                 <input type="checkbox" aria-label="Select all jobs" :checked="allSelected"
                                        :indeterminate="selected.length > 0 && !allSelected"
                                        @click.stop @change="toggleSelectAll">
@@ -203,7 +206,7 @@
                                 {{column.label}}
                                 <span :style="{ visibility: sort.key === column.key ? 'visible' : 'hidden' }">{{sort.direction === 1 ? '&#9650;' : '&#9660;'}}</span>
                             </th>
-                            <th class="align-right">Options</th>
+                            <th v-if="!readOnly" class="align-right">Options</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -224,8 +227,8 @@
                             <td colspan="11" class="text-muted" style="text-align: center;"><em>No jobs match the current search or filter.</em></td>
                         </tr>
                         <tr v-for="job in getItems" :key="job.Id" :class="{ highlight: selected.includes(job.Id) }"
-                            style="cursor: pointer;" @click="toggleRow(job.Id, $event)">
-                            <td class="min-width">
+                            :style="readOnly ? null : { cursor: 'pointer' }" @click="toggleRow(job.Id, $event)">
+                            <td v-if="!readOnly" class="min-width">
                                 <input type="checkbox" :aria-label="'Select job ' + job.Id" :value="job.Id" v-model="selected">
                             </td>
                             <td>{{job.Id}}</td>
@@ -252,7 +255,7 @@
                                 </button>
                                 <em v-else class="text-muted">Not scheduled</em>
                             </td>
-                            <td class="min-width align-right">
+                            <td v-if="!readOnly" class="min-width align-right">
                                 <button type="button" class="btn btn-warning" style="padding-top: 10px; margin-right: 5px;" @click="GetJob(job.Id)">
                                     <svg width="18px" height="18px" viewBox="0 0 16 16" class="bi bi-pencil-square" fill="currentColor">
                                         <path d="M15.502 1.94a.5.5 0 0 1 0 .706L14.459 3.69l-2-2L13.502.646a.5.5 0 0 1 .707 0l1.293 1.293zm-1.75 2.456l-2-2L4.939 9.21a.5.5 0 0 0-.121.196l-.805 2.414a.25.25 0 0 0 .316.316l2.414-.805a.5.5 0 0 0 .196-.12l6.813-6.814z" />
@@ -315,6 +318,8 @@
         data() {
             return {
                 title: 'Add New Job',
+                // set by the server from DashboardOptions.IsReadOnlyFunc; hides every control that changes a job
+                readOnly: window.jobManagementReadOnly === true,
                 jobs: null, // null until the first load finishes
                 loadError: false,
                 showModal: false,
@@ -397,7 +402,7 @@
             },
             // clicking anywhere on a row toggles its checkbox, except on the row's own controls
             toggleRow(id, event) {
-                if (event.target.closest('button, a, input')) return;
+                if (this.readOnly || event.target.closest('button, a, input')) return;
                 let index = this.selected.indexOf(id);
                 if (index === -1) this.selected.push(id);
                 else this.selected.splice(index, 1);
@@ -405,7 +410,7 @@
             // start or stop the selected jobs, one request at a time
             async bulkAction(action) {
                 let ids = action === 'Start' ? this.startableIds : this.stoppableIds;
-                if (ids.length === 0 || this.bulkBusy) return;
+                if (this.readOnly || ids.length === 0 || this.bulkBusy) return;
 
                 let confirmed = await Swal.fire({
                     title: action + ' ' + ids.length.toLocaleString('en-US') + (ids.length === 1 ? ' job?' : ' jobs?'),
@@ -418,7 +423,7 @@
                 let failures = [];
                 for (const id of ids) {
                     try {
-                        let response = await axios.get('data/JobAgent?Id=' + encodeURIComponent(id) + '&Action=' + action);
+                        let response = await jobManagementPost('data/JobAgent', { Id: id, Action: action });
                         if (!response.data.Status) failures.push(id + ': ' + response.data.Message);
                     } catch (e) {
                         console.log(e);
@@ -440,6 +445,7 @@
                 }
             },
             GetJob(_Id) {
+                if (this.readOnly) return;
                 this.title = 'Edit Job';
                 axios.get('data/GetJob?Id=' + encodeURIComponent(_Id)).then(response => {
                     if (response.data != null && !response.data.Object) {
@@ -465,7 +471,8 @@
                 });
             },
             StartJob(_jobId) {
-                axios.get('data/JobAgent?Id=' + encodeURIComponent(_jobId) + "&Action=Start").then(response => {
+                if (this.readOnly) return;
+                jobManagementPost('data/JobAgent', { Id: _jobId, Action: 'Start' }).then(response => {
                     if (!response.data.Status) {
                         this.showModal = false;
 
@@ -486,7 +493,8 @@
                 });
             },
             StopJob(_jobId) {
-                axios.get('data/JobAgent?Id=' + encodeURIComponent(_jobId) + "&Action=Stop").then(response => {
+                if (this.readOnly) return;
+                jobManagementPost('data/JobAgent', { Id: _jobId, Action: 'Stop' }).then(response => {
                     if (!response.data.Status) {
                         this.showModal = false;
 
@@ -538,18 +546,9 @@
                 });
             },
             UpdateJob(job) {
+                if (this.readOnly) return;
                 if (this.checkForm()) {
-                    var arr = [];
-
-                    for (var key in job) {
-                        if (job.hasOwnProperty(key)) {
-                            arr.push(encodeURIComponent(key) + '=' + encodeURIComponent(job[key] ?? ''));
-                        }
-                    };
-
-                    var params = arr.join('&');
-
-                    axios.get('data/UpdateJobs?' + params).then(response => {
+                    jobManagementPost('data/UpdateJobs', job).then(response => {
                         if (!response.data.Status) {
                             this.showModal = false;
 
@@ -605,6 +604,7 @@
                 this.showModal = false;
             },
             OpenModal() {
+                if (this.readOnly) return;
                 this.title = 'Add New Job';
                 if (!this.job.TimeZoneId) {
                     this.job.TimeZoneId = this.defaultTimeZone;

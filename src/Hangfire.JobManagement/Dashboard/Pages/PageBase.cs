@@ -26,6 +26,15 @@ internal abstract class PageBase : RazorPage
     {
         WriteLiteral(ResourcesHtml);
         WriteLiteral("\r\n");
+        WriteReadOnlyFlag();
+    }
+
+    // the page HTML is static and cached, so the per-request read-only state (DashboardOptions.IsReadOnlyFunc)
+    // is handed to the page scripts here. It only hides controls; the write routes refuse the request themselves.
+    private void WriteReadOnlyFlag()
+    {
+        WriteLiteral($"<script>window.jobManagementReadOnly = {(IsReadOnly ? "true" : "false")};</script>");
+        WriteLiteral("\r\n");
     }
 
     protected void WriteSidebarHeader()

@@ -1,9 +1,11 @@
 using Hangfire;
 using Hangfire.Console;
+using Hangfire.Dashboard;
 using Hangfire.JobManagement;
 using Hangfire.JobManagement.Test.Jobs.Configuration;
 using Hangfire.JobManagement.Test.SampleServer;
 using Serilog;
+using System.Security.Claims;
 using Serilog.Sinks.SystemConsole.Themes;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -114,6 +116,33 @@ app.UseEndpoints(endpoints =>
 
 // dashboard options
 DashboardOptions dashboardOptions = new DashboardOptions();
+
+// fake auth (local testing only): signs every request in as a fake user with the role from FakeAuth:Role,
+// so the read-only dashboard can be tried without a real login. Only users in the "HangfireAdmin" role
+// can change jobs or settings. Off unless FakeAuth:Enabled is true, and never outside Development.
+// The role is read on every request, so edit appsettings.Development.json and refresh to switch it.
+var fakeAuthEnabled = app.Environment.IsDevelopment() && app.Configuration.GetValue<bool>("FakeAuth:Enabled");
+
+if (fakeAuthEnabled)
+{
+    Log.Warning("FakeAuth is enabled: every dashboard request is signed in as a fake user. Local testing only.");
+
+    app.Use(async (context, next) =>
+    {
+        var role = app.Configuration["FakeAuth:Role"];
+        if (!string.IsNullOrEmpty(role))
+        {
+            var identity = new ClaimsIdentity(
+                [new Claim(ClaimTypes.Name, "local-dev"), new Claim(ClaimTypes.Role, role)],
+                authenticationType: "FakeAuth"); // a non-null type makes IsAuthenticated true
+            context.User = new ClaimsPrincipal(identity);
+        }
+
+        await next();
+    });
+
+    dashboardOptions.IsReadOnlyFunc = ctx => !ctx.GetHttpContext().User.IsInRole("HangfireAdmin");
+}
 
 // hangfire
 app.UseHangfireDashboard(hangfireConfiguration.DashboardUrl, dashboardOptions);

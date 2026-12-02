@@ -3,6 +3,7 @@ using Hangfire.JobManagement.Data.Repositories.Interfaces;
 using Hangfire.Storage;
 using Microsoft.Extensions.Logging;
 using System;
+using System.Linq;
 using System.Threading.Tasks;
 
 namespace Hangfire.JobManagement.Dashboard.Pages.Dispatchers;
@@ -30,13 +31,8 @@ internal class SettingsQueueDeleteDispatcher : IDashboardDispatcher
     {
         using var activity = OTel.Application.StartActivity($"{nameof(SettingsQueueDeleteDispatcher)}.{nameof(Dispatch)}");
 
-        if (!"GET".Equals(context.Request.Method, StringComparison.InvariantCultureIgnoreCase)) {
-            context.Response.StatusCode = 405;
-            return;
-        }
-
-        // vars
-        var id = context.Request.GetQuery("id");
+        // POST only (see WriteGuardDispatcher), so the value comes from the form body
+        var id = (await context.Request.GetFormValuesAsync("id").ConfigureAwait(false)).FirstOrDefault();
         var idInt = Convert.ToInt32(id);
 
         // delete

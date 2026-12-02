@@ -2,14 +2,17 @@
 <div id="app">
     <div class="row">
         <div class="col-md-12">
-            <h1 class="page-header">Settings</h1>
+            <h1 class="page-header" style="display: flex; align-items: center; gap: 8px;">Settings
+                <span v-if="readOnly" class="label label-default" style="font-size: 50%; margin-left: auto;"
+                      title="The dashboard is read-only: settings can be viewed but not changed.">READ-ONLY</span>
+            </h1>
         </div>
     </div>
     <div class="row mb-3">
         <form @submit="submit">
             <!-- Column 1 -->
             <div class="col-md-4">
-                <fieldset>
+                <fieldset :disabled="readOnly">
                     <legend>Queue List</legend>
 
                     <div class="form-group">
@@ -19,19 +22,19 @@
                         </select>
 
                         <!-- delete button -->
-                        <div style="padding-top: 15px;"><button id="deleteButton" class="btn btn-primary pull-right" @click="DeleteQueue">Delete</button></div>
+                        <div v-if="!readOnly" style="padding-top: 15px;"><button id="deleteButton" class="btn btn-primary pull-right" @click="DeleteQueue">Delete</button></div>
 
                         <div class="clearfix"></div>
                     </div>
 
                     <!-- input field -->
-                    <div class="form-group">
+                    <div v-if="!readOnly" class="form-group">
                         <label for="stringInput">Enter Queue</label>
                         <input type="text" class="form-control" v-model="queue.QueueName" id="stringInput" placeholder="Enter queue name">
                     </div>
 
                     <!-- add button -->
-                    <button id="addButton" class="btn btn-primary pull-right" @click="AddQueue">Add</button>
+                    <button v-if="!readOnly" id="addButton" class="btn btn-primary pull-right" @click="AddQueue">Add</button>
                 </fieldset>
             </div>
 
@@ -41,7 +44,7 @@
 
             <!-- Column 2 -->
             <div class="col-md-4">
-                <fieldset>
+                <fieldset :disabled="readOnly">
                     <legend>Default Job Settings</legend>
 
                     <div class="mb-3">
@@ -63,7 +66,7 @@
     </div>
 
     <!-- Submit Button -->
-    <div class="row mb-3">
+    <div v-if="!readOnly" class="row mb-3">
         <div class="col-12">
             <button type="submit" class="btn btn-primary pull-right" @click="SaveSettings">Save Settings</button>
         </div>
@@ -85,6 +88,8 @@
     const app = createApp({
         data() {
             return {
+                // set by the server from DashboardOptions.IsReadOnlyFunc; hides every control that changes a setting
+                readOnly: window.jobManagementReadOnly === true,
                 settings: {
                     DefaultTimeZoneId: '',
                     DefaultQueue: '',
@@ -103,38 +108,26 @@
         },
         methods: {
             AddQueue() {
-                const formData = new FormData();
-                formData.append('queue.QueueName', this.queue.QueueName);
-
-                // hangfire: csrf token 
-                var csrfHeader = $('meta[name="csrf-header"]').attr('content');
-                var csrfToken = $('meta[name="csrf-token"]').attr('content');
-
-                var headers = {};
-                headers[csrfHeader] = csrfToken;
-
-                axios.post('settings/queues/save', formData, { headers }).then(Response => {
-                    this.closeModal();
+                if (this.readOnly) return;
+                jobManagementPost('settings/queues/save', { 'queue.QueueName': this.queue.QueueName }).then(response => {
+                    this.queue.QueueName = '';
                     this.GetSettings();
+                    this.GetQueues();
                 }).catch(e => {
                     console.log(e);
                 });
             },
             DeleteQueue() {
-                try {
-                queues = this.queue.SelectedQueueId;
-                queues.map(function(value, key) {
-                    axios.get('settings/queues/delete?id=' + value).then(Response => {
+                if (this.readOnly) return;
+                let ids = Array.isArray(this.queue.SelectedQueueId) ? this.queue.SelectedQueueId : [];
+                Promise.all(ids.map(id => jobManagementPost('settings/queues/delete', { id: id })))
+                    .catch(e => {
+                        console.log(e);
+                    })
+                    .finally(() => {
                         this.GetSettings();
                         this.GetQueues();
-                    }).catch(e => {
-                        console.log(e);
-                        });
                     });
-                } catch (err) {
-                    console.error(err);
-                }
-                console.log('delete queue');
             },
             GetSettings() {
                 axios.get('settings/all')
@@ -156,19 +149,11 @@
                 });
             },
             SaveSettings() {
-                const formData = new FormData();
-                formData.append('settings.DefaultTimeZoneId', this.settings.DefaultTimeZoneId);
-                formData.append('settings.DefaultQueue', this.settings.DefaultQueue);
-
-                // hangfire: csrf token 
-                var csrfHeader = $('meta[name="csrf-header"]').attr('content');
-                var csrfToken = $('meta[name="csrf-token"]').attr('content');
-
-                var headers = {};
-                headers[csrfHeader] = csrfToken;
-
-                axios.post('settings/save', formData, { headers }).then(Response => {
-                    this.closeModal();
+                if (this.readOnly) return;
+                jobManagementPost('settings/save', {
+                    'settings.DefaultTimeZoneId': this.settings.DefaultTimeZoneId,
+                    'settings.DefaultQueue': this.settings.DefaultQueue
+                }).then(response => {
                     this.GetSettings();
                 }).catch(e => {
                     console.log(e);
