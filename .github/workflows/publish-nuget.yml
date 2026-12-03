@@ -2,17 +2,12 @@ name: NuGet (Build & Publish)
 
 on:
   push:
-    branches:
-      - main          # auto-increments the patch version from the latest v<major>.<minor>.* tag
-    paths:
-      - 'src/Hangfire.JobManagement/**'
-      - '.github/workflows/publish-nuget.yml'
     tags:
-      - 'v*'          # e.g. v1.2.3 (explicit version)
-  workflow_dispatch:  # allow manual run with optional version input
+      - 'v*'          # e.g. v1.2.3: publishes that version
+  workflow_dispatch:  # manual run: publishes the given version and tags the commit v<version>
     inputs:
       version:
-        description: 'Semantic version (e.g. 1.2.3). If empty and not a tag run, uses csproj version.'
+        description: 'Version to publish (e.g. 10.0.5). Leave empty for the next patch after the latest tag.'
         required: false
         default: ''
 
@@ -29,7 +24,7 @@ jobs:
     environment: production
 
     permissions:
-      contents: write   # push the release tag after an auto-incremented publish
+      contents: write   # push the v<version> tag after a manual publish
       id-token: write   # lets the job request a GitHub OIDC token for NuGet Trusted Publishing
 
     env:
@@ -71,14 +66,16 @@ jobs:
         id: ver
         shell: bash
         run: |
-          # Priority: v* tag that triggered the run > manual input > next patch after the latest tag
+          # Tag push: use the tag (already tagged). Manual run: use the input, or the next patch; then tag it.
           TAG="${GITHUB_REF_NAME}"
           INPUT_VERSION="${{ github.event.inputs.version }}"
+          INPUT_VERSION="${INPUT_VERSION#v}"   # accept "v10.0.5" as well as "10.0.5"
           CREATE_TAG=false
           if [[ "${GITHUB_REF_TYPE}" == "tag" && "${TAG}" == v* ]]; then
             PKG_VERSION="${TAG#v}"
           elif [[ -n "$INPUT_VERSION" ]]; then
             PKG_VERSION="$INPUT_VERSION"
+            CREATE_TAG=true
           else
             # major.minor comes from <Version> in the csproj (e.g. 10.0.0 -> 10.0)
             BASE=$(sed -nE 's/.*<Version>([0-9]+\.[0-9]+)\.[0-9]+.*/\1/p' "$PACK_PROJECT" | head -n1)
@@ -90,6 +87,9 @@ jobs:
               PKG_VERSION="${BASE}.0"
             fi
             CREATE_TAG=true
+          fi
+          if [[ "$CREATE_TAG" == "true" ]] && git rev-parse -q --verify "refs/tags/v$PKG_VERSION" >/dev/null; then
+            echo "::error::Tag v$PKG_VERSION already exists"; exit 1
           fi
           echo "Package version: $PKG_VERSION"
           echo "PKG_VERSION=$PKG_VERSION" >> $GITHUB_OUTPUT
@@ -122,7 +122,7 @@ jobs:
             --skip-duplicate \
             --no-symbols
 
-      # Record the auto-incremented version so the next run moves on to the following patch
+      # Manual runs: tag the published commit v<version> (tag-push runs are already tagged)
       - name: Tag release
         if: steps.ver.outputs.CREATE_TAG == 'true'
         run: |
